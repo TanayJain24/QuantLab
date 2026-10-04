@@ -1,0 +1,54 @@
+{
+  "SPY": {
+    "asof": "2026-10-02",
+    "expiry": "2026-11-06",
+    "days": 35,
+    "spot": 769.64,
+    "vol_index": 15.31,
+    "atm_iv": 13.32,
+    "iv_scale": 0.87,
+    "skew_put": 6.18,
+    "skew_call": 0.58,
+    "slippage": 0.03,
+    "quotes_used": 127
+  },
+  "QQQ": {
+    "asof": "2026-10-02",
+    "expiry": "2026-11-06",
+    "days": 35,
+    "spot": 749.58,
+    "vol_index": 21.2,
+    "atm_iv": 19.44,
+    "iv_scale": 0.917,
+    "skew_put": 3.38,
+    "skew_call": 1.03,
+    "slippage": 0.085,
+    "quotes_used": 117
+  },
+  "GLD": {
+    "asof": "2026-10-02",
+    "expiry": "2026-11-06",
+    "days": 35,
+    "spot": 380.14,
+    "vol_index": 23.23,
+    "atm_iv": 21.41,
+    "iv_scale": 0.922,
+    "skew_put": 1.76,
+    "skew_call": -0.95,
+    "slippage": 0.075,
+    "quotes_used": 78
+  },
+  "USO": {
+    "asof": "2026-10-02",
+    "expiry": "2026-11-06",
+    "days": 35,
+    "spot": 147.37,
+    "vol_index": 51.0,
+    "atm_iv": 50.45,
+    "iv_scale": 0.989,
+    "skew_put": 0.12,
+    "skew_call": 0.06,
+    "slippage": 0.162,
+    "quotes_used": 44
+  }
+}

@@ -1,0 +1,949 @@
+<title>Paper Trading Arena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a trading-desk race board. Controls row, then chart (left) beside live standings (right), then the selected model's ticket below. */
+:root {
+  --bg: #f3f4f1;
+  --surface: #fcfcfb;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #7d7b75;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --line: rgba(11, 11, 11, 0.10);
+  --hover: rgba(11, 11, 11, 0.04);
+  --up: #006300;
+  --down: #c03030;
+  --bench: #6f6d68;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #4a3aa7;
+  --f-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-data: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d0d0d; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7; --muted: #8f8d86;
+    --grid: #2c2c2a; --axis: #383835; --line: rgba(255, 255, 255, 0.10); --hover: rgba(255, 255, 255, 0.05);
+    --up: #2fbf2f; --down: #f07070; --bench: #a3a19a;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #008300; --s7: #9085e9;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d0d0d; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7; --muted: #8f8d86;
+  --grid: #2c2c2a; --axis: #383835; --line: rgba(255, 255, 255, 0.10); --hover: rgba(255, 255, 255, 0.05);
+  --up: #2fbf2f; --down: #f07070; --bench: #a3a19a;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #008300; --s7: #9085e9;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.5 var(--f-body); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: 20px; padding-block: 28px 56px; display: grid; gap: 20px; }
+@media (max-width: 520px) { .wrap { padding-inline: 16px; } }
+
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+h1 { font: 800 clamp(28px, 4.4vw, 44px)/1 var(--f-display); font-stretch: 78%; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+.sub { color: var(--ink-2); margin: 6px 0 0; }
+.paper { font: 500 11px/1 var(--f-data); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2);
+  border: 1px dashed var(--axis); padding: 7px 10px; border-radius: 3px; white-space: nowrap; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.tabs { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 3px; }
+.tabs button { font: 600 13px/1 var(--f-body); color: var(--ink-2); background: none; border: 0; padding: 9px 14px; border-radius: 4px; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--ink); color: var(--surface); }
+.tabs button:not([aria-selected="true"]):hover { background: var(--hover); color: var(--ink); }
+.play { font: 600 13px/1 var(--f-body); display: inline-flex; align-items: center; gap: 8px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--axis); padding: 9px 14px; border-radius: 6px; cursor: pointer; }
+.play:hover { background: var(--hover); }
+.play svg { width: 12px; height: 12px; fill: currentColor; }
+.scrub { flex: 1 1 260px; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.scrub input { flex: 1; min-width: 0; accent-color: var(--ink); }
+.scrub output { font: 500 13px/1 var(--f-data); font-variant-numeric: tabular-nums; color: var(--ink); min-width: 92px; text-align: right; }
+.toggle { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 13px; cursor: pointer; }
+button:focus-visible, input:focus-visible, .row:focus-visible, tbody tr:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+
+.board { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; }
+@media (max-width: 920px) { .board { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.panel h2 { font: 700 12px/1 var(--f-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); margin: 0; }
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 16px 0; }
+.panel-head .note { font-size: 12px; color: var(--muted); }
+
+.chart { position: relative; padding: 8px 8px 4px; }
+.chart svg { display: block; width: 100%; height: 420px; touch-action: pan-y; }
+@media (max-width: 520px) { .chart svg { height: 300px; } }
+.chart text { font: 11px var(--f-data); fill: var(--muted); font-variant-numeric: tabular-nums; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12); padding: 10px 12px; font-size: 12px; min-width: 210px; z-index: 2; }
+.tip .d { font: 500 12px var(--f-data); color: var(--ink-2); margin-bottom: 6px; }
+.tip .r { display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 8px; line-height: 1.7; }
+.tip .k { height: 2px; border-radius: 1px; }
+.tip .v { font: 600 12px var(--f-data); font-variant-numeric: tabular-nums; color: var(--ink); }
+.tip .n { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.standings { position: relative; margin: 12px 8px 8px; }
+.row { position: absolute; left: 0; right: 0; height: 52px; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center;
+  gap: 10px; padding: 0 10px; border-radius: 6px; cursor: pointer; transition: transform 0.45s cubic-bezier(.2, .8, .2, 1), opacity 0.2s; }
+.row:hover { background: var(--hover); }
+.row.sel { background: var(--hover); box-shadow: inset 0 0 0 1px var(--line); }
+.row.dim { opacity: 0.45; }
+.rank { font: 700 18px/1 var(--f-display); font-stretch: 75%; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+.who { min-width: 0; }
+.who .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px; }
+.who .key { flex: none; width: 14px; height: 3px; border-radius: 2px; }
+.who .key.dash { background: repeating-linear-gradient(90deg, var(--bench) 0 4px, transparent 4px 7px) !important; }
+.who .bar { height: 3px; margin-top: 7px; background: var(--grid); border-radius: 2px; overflow: hidden; }
+.who .bar i { display: block; height: 100%; border-radius: 2px; transition: width 0.3s; }
+.amt { text-align: right; font-variant-numeric: tabular-nums; }
+.amt .v { font: 600 14px/1.2 var(--f-data); }
+.amt .p { font: 500 12px/1.2 var(--f-data); }
+.up { color: var(--up); } .down { color: var(--down); }
+.badge { font: 600 10px/1 var(--f-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); border: 1px solid var(--axis); border-radius: 3px; padding: 2px 4px; flex: none; }
+
+.ticket { display: grid; gap: 16px; padding: 18px 16px 16px; }
+.ticket h3 { font: 700 26px/1.1 var(--f-display); font-stretch: 82%; margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ticket h3 .key { width: 22px; height: 4px; border-radius: 2px; }
+.ticket p { margin: 4px 0 0; color: var(--ink-2); max-width: 70ch; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.stat { background: var(--surface); padding: 12px 14px; }
+.stat .l { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.stat .v { font: 600 20px/1.3 var(--f-data); }
+.tablebox { overflow-x: auto; max-height: 340px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th { position: sticky; top: 0; background: var(--surface); font: 600 11px/1.2 var(--f-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); z-index: 1; }
+td { font: 13px var(--f-data); }
+td.num, th.num { text-align: right; }
+tbody tr:last-child td { border-bottom: 0; }
+.tag { font: 600 11px var(--f-body); padding: 2px 6px; border-radius: 3px; border: 1px solid var(--line); color: var(--ink-2); }
+.score tbody tr { cursor: pointer; }
+.score tbody tr:hover { background: var(--hover); }
+.score tbody tr.sel { background: var(--hover); }
+.score td.nm, #ttable td.nm { font-family: var(--f-body); font-weight: 600; }
+.method { color: var(--ink-2); font-size: 13px; max-width: 80ch; display: grid; gap: 6px; }
+.method strong { color: var(--ink); }
+.method p { margin: 0; }
+.empty { color: var(--muted); padding: 16px; }
+.window { gap: 8px 10px; }
+.window .wl { font: 700 12px/1 var(--f-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); margin-right: 4px; }
+.chip { font: 600 13px/1 var(--f-body); color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; cursor: pointer; }
+.chip:hover { color: var(--ink); background: var(--hover); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.dt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.dt input { font: 500 13px/1 var(--f-data); color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 6px 8px; }
+.wnote { font-size: 12px; color: var(--muted); }
+.tourney { padding: 12px 16px 16px; display: grid; gap: 12px; }
+.tourney .bar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.tourney .summary { color: var(--ink-2); font-size: 13px; max-width: 90ch; margin: 0; }
+.tourney .summary strong { color: var(--ink); }
+.beat { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.beat .track { width: 90px; height: 6px; background: var(--grid); border-radius: 3px; overflow: hidden; }
+.beat .track i { display: block; height: 100%; border-radius: 3px; }
+.whisk { display: block; }
+.fam { font: 500 11px/1 var(--f-body); color: var(--muted); letter-spacing: 0.02em; }
+.stats-label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.startpick { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.startpick select { font: 600 13px/1 var(--f-body); color: var(--ink); background: var(--surface); border: 1px solid var(--axis);
+  border-radius: 6px; padding: 8px 10px; cursor: pointer; }
+.about { margin: 0 16px 16px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
+.about .t { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.about .t .key { width: 14px; height: 3px; border-radius: 2px; flex: none; }
+.about p { margin: 0; color: var(--ink-2); font-size: 13px; }
+.rules { margin: 8px 0 0; padding-left: 18px; color: var(--ink); display: grid; gap: 4px; max-width: 80ch; }
+.audit { padding: 14px 16px 16px; display: grid; gap: 14px; }
+.checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.check { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; display: grid; gap: 6px; align-content: start; }
+.check .h { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.pill { font: 600 11px/1 var(--f-body); letter-spacing: 0.04em; text-transform: uppercase; padding: 4px 7px; border-radius: 999px; border: 1px solid currentColor; flex: none; }
+.pill.ok { color: var(--up); } .pill.warn { color: #b26b00; } .pill.bad { color: var(--down); }
+.check p { margin: 0; color: var(--ink-2); font-size: 13px; }
+.check .big { font: 600 18px/1.3 var(--f-data); color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .row, .who .bar i { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Paper Trading Arena</h1>
+      <p class="sub" id="sub"></p>
+    </div>
+    <span class="paper">Simulated · fake money</span>
+  </header>
+
+  <div class="controls">
+    <label class="startpick" for="cash">Starting cash <select id="cash"></select></label>
+    <label class="startpick" for="start">Start <select id="start"></select></label>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <button class="play" id="play" type="button"></button>
+    <label class="scrub" for="scrub">
+      <input type="range" id="scrub" min="0" max="1" value="1" aria-label="Race date">
+      <output id="date"></output>
+    </label>
+    <label class="toggle" for="log"><input type="checkbox" id="log" checked> Log scale</label>
+  </div>
+
+  <div class="controls window" role="group" aria-label="Date window">
+    <span class="wl">Window</span>
+    <button class="chip" id="whole" type="button">Whole run</button>
+    <button class="chip" id="randmonth" type="button">Random month</button>
+    <label class="dt" for="from">From <input type="date" id="from"></label>
+    <label class="dt" for="to">To <input type="date" id="to"></label>
+    <span class="wnote" id="wnote"></span>
+  </div>
+
+  <div class="board">
+    <section class="panel">
+      <div class="panel-head"><h2>Account value</h2><span class="note" id="universe"></span></div>
+      <div class="chart" id="chart">
+        <svg id="svg" role="img" aria-label="Account value of each model over time"></svg>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Standings</h2><span class="note">click a model</span></div>
+      <div class="standings" id="standings"></div>
+      <div class="about" id="about"></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Random-window tournament</h2><span class="note" id="tnote"></span></div>
+    <div class="tourney">
+      <div class="bar-row" role="group" aria-label="Window length">
+        <span class="wl" style="font: 700 12px/1 var(--f-body); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2)">Length</span>
+        <button class="chip" type="button" data-len="21">1 month</button>
+        <button class="chip" type="button" data-len="63">3 months</button>
+        <button class="chip" type="button" data-len="126">6 months</button>
+        <button class="chip" type="button" data-len="252">1 year</button>
+        <button class="play" id="reshuffle" type="button">Reshuffle</button>
+      </div>
+      <p class="summary" id="tsummary"></p>
+      <div class="tablebox" style="max-height:none"><table id="ttable"></table></div>
+    </div>
+  </section>
+
+  <section class="panel ticket" id="ticket"></section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Scorecard</h2><span class="note" id="scorenote"></span></div>
+    <div style="padding: 12px 16px 16px"><div class="tablebox"><table class="score" id="score"></table></div></div>
+  </section>
+
+  <section class="panel" id="auditbox" hidden>
+    <div class="panel-head"><h2>Bias check</h2><span class="note">from audit.py</span></div>
+    <div class="audit" id="audit"></div>
+  </section>
+
+  <section class="method" id="method"></section>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+
+const $ = (id) => document.getElementById(id);
+const fmt$ = (v) => (v < 0 ? "-$" : "$") + Math.abs(Math.round(v)).toLocaleString("en-US");
+const fmtPct = (v) => (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+const fmtDate = (s) => new Date(s + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const SVGNS = "http://www.w3.org/2000/svg";
+const svgEl = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+                set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+// win = null (whole run) or {from, to} date strings; a/b = index range of the window in the group's dates
+// group = the models currently shown: the run's models filtered by family (benchmark always included)
+const state = { run: null, group: null, filter: "All", idx: 0, a: 0, b: 0, win: null, selected: null, focus: false,
+                playing: false, log: true, tLen: 21, tSeed: 1 };
+const ROW_H = 54;
+const N_WINDOWS = 300;
+const stockOrders = (m) => m.trades.length > 0 && m.trades[0].ticker !== undefined;
+
+function colorFor(group, model) {
+  if (model.benchmark) return "var(--bench)";
+  // All models: color by family (too many models for one color each). One family: a color per model.
+  if (state.filter === "All") return `var(--s${DATA.families.indexOf(model.family) + 1})`;
+  const others = group.models.filter((m) => !m.benchmark);
+  return `var(--s${others.indexOf(model) + 1})`;
+}
+
+/* ---------- window math ---------- */
+// Value of a model on day i, re-based to the starting cash at the window's first day
+function val(m, i) { return state.win ? m.equity[i] * state.run.cash / m.equity[state.a] : m.equity[i]; }
+
+function windowStats(m) {
+  const a = state.a, b = state.b;
+  let peak = -Infinity, dd = 0, sum = 0, sq = 0, ex = 0, n = 0;
+  for (let i = a; i <= b; i++) {
+    const v = m.equity[i];
+    peak = Math.max(peak, v);
+    dd = Math.min(dd, v / peak - 1);
+    if (i > a) { const r = v / m.equity[i - 1] - 1; sum += r; sq += r * r; ex += r - (state.run.rf ? state.run.rf[i] / 252 : 0); n++; }
+  }
+  // Sharpe on returns above the T-bill rate, so sitting in cash scores 0
+  const mean = n ? sum / n : 0, sd = n > 1 ? Math.sqrt(Math.max(0, sq / n - mean * mean)) : 0;
+  return { value: val(m, b), ret: (m.equity[b] / m.equity[a] - 1) * 100, dd: dd * 100, sharpe: sd * Math.sqrt(252) > 0.005 ? (ex / n) / sd * Math.sqrt(252) : 0 };
+}
+
+function setRange() {
+  const d = state.group.dates, n = d.length;
+  let a = 0, b = n - 1;
+  if (state.win) {
+    a = d.findIndex((x) => x >= state.win.from);
+    for (let i = n - 1; i >= 0; i--) if (d[i] <= state.win.to) { b = i; break; }
+    if (a < 0 || b - a < 1) { a = 0; b = n - 1; }
+  }
+  state.a = a; state.b = b; state.idx = b;
+  const sc = $("scrub");
+  sc.min = a; sc.max = b; sc.value = b;
+}
+
+function syncWindowControls() {
+  const d = state.group.dates, all = longestRun().dates;
+  for (const id of ["from", "to"]) { $(id).min = all[0]; $(id).max = d[d.length - 1]; }
+  $("from").value = d[state.a];
+  $("to").value = d[state.b];
+  $("whole").setAttribute("aria-pressed", !state.win);
+  const days = state.b - state.a;
+  $("wnote").textContent = state.win ? `${days} trading days · every model re-based to ${fmt$(state.run.cash)} on ${fmtDate(d[state.a])}` : "";
+}
+
+function setWindow(win) {
+  stop();
+  state.win = win;
+  setRange();
+  syncWindowControls();
+  renderAll();
+}
+
+// The run (same starting cash) with the most history, so windows can reach back to its first month
+function longestRun() {
+  return DATA.runs.filter((r) => r.cash === state.run.cash)
+    .reduce((x, y) => (y.dates.length > x.dates.length ? y : x));
+}
+
+// Show a window; if it starts before the current run, switch to the longest run that covers it
+function showWindow(win) {
+  if (win.from < state.run.dates[0]) {
+    const run = longestRun();
+    if (win.from < run.dates[0]) win = { ...win, from: run.dates[0] };
+    state.win = win;
+    selectStart(run.start, run.cash);
+  } else {
+    setWindow(win);
+  }
+}
+
+function randomMonth() {
+  const d = longestRun().dates;
+  const months = [...new Set(d.map((x) => x.slice(0, 7)))].slice(1);  // skip the partial first month
+  const pick = months[Math.floor(Math.random() * months.length)];
+  const inMonth = d.filter((x) => x.startsWith(pick));
+  showWindow({ from: inMonth[0], to: inMonth[inMonth.length - 1] });
+}
+
+/* ---------- tabs / start ---------- */
+function renderTabs() {
+  const tabs = $("tabs");
+  tabs.replaceChildren();
+  for (const f of ["All", ...DATA.families]) {
+    const n = state.run.models.filter((m) => f === "All" ? !m.benchmark : m.family === f).length;
+    const b = el("button", null, `${f} · ${n}`);
+    b.type = "button";
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", f === state.filter);
+    b.onclick = () => selectGroup(f);
+    tabs.append(b);
+  }
+}
+
+function selectStart(start, cash) {
+  cash = cash ?? (state.run ? state.run.cash : DATA.default_cash);
+  state.run = DATA.runs.find((r) => r.start === start && r.cash === cash)
+    || DATA.runs.find((r) => r.cash === cash) || DATA.runs[0];
+  store.set("arena.start", state.run.start);
+  store.set("arena.cash", String(state.run.cash));
+  $("start").value = state.run.start;
+  $("cash").value = String(state.run.cash);
+  const d = state.run.dates;
+  $("sub").textContent = `${state.run.models.length - 1} models vs ${DATA.benchmark} · ${fmt$(state.run.cash)} each · ${fmtDate(d[0])} → ${fmtDate(d[d.length - 1])}`;
+  // keep a custom window only if it still fits inside this run
+  if (state.win && state.win.from < d[0]) state.win = null;
+  selectGroup(state.filter, true);
+}
+
+function selectGroup(filter, keepSelection) {
+  stop();
+  const prev = state.selected;
+  state.filter = ["All", ...DATA.families].includes(filter) ? filter : "All";
+  store.set("arena.filter", state.filter);
+  state.group = { id: state.filter, dates: state.run.dates,
+                  models: state.run.models.filter((m) => m.benchmark || state.filter === "All" || m.family === state.filter) };
+  setRange();
+  syncWindowControls();
+  const keep = keepSelection && state.group.models.some((m) => m.name === prev);
+  state.selected = keep ? prev : rankAt(state.b)[0].m.name;
+  if (!keep) state.focus = false;
+  $("universe").textContent = state.filter === "All" ? "Line color = family · click a model to highlight it" : "";
+  renderTabs();
+  buildStandings();
+  renderMethod();
+  renderAudit();
+  renderTournament();
+  renderAll();
+}
+
+function renderAll() {
+  renderScorecard();
+  renderTicket();
+  drawChart();
+  update();
+}
+
+function rankAt(i) {
+  return state.group.models.map((m) => ({ m, v: val(m, i) })).sort((a, b) => b.v - a.v);
+}
+
+/* ---------- chart ---------- */
+let geom = null;
+function niceLogTicks(lo, hi) {
+  const out = [];
+  for (let p = Math.floor(Math.log10(lo)); p <= Math.ceil(Math.log10(hi)); p++)
+    for (const m of [1, 1.5, 2, 3, 5, 7]) { const v = m * 10 ** p; if (v >= lo && v <= hi) out.push(v); }
+  return out;
+}
+function niceLinTicks(lo, hi, count = 5) {
+  const step0 = (hi - lo) / count, mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map((x) => x * mag).find((s) => s >= step0);
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) out.push(v);
+  return out;
+}
+const short$ = (v) => v >= 1e6 ? "$" + +(v / 1e6).toFixed(1) + "M" : v >= 1e3 ? "$" + +(v / 1e3).toFixed(1) + "k" : "$" + Math.round(v);
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function drawChart() {
+  const g = state.group, svg = $("svg"), A = state.a, B = state.b;
+  const W = svg.clientWidth || 800, H = svg.clientHeight || 420;
+  const pad = { l: 56, r: 16, t: 14, b: 28 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.replaceChildren();
+
+  let lo = Infinity, hi = -Infinity;
+  for (const m of g.models) for (let i = A; i <= B; i++) { const v = val(m, i); if (v < lo) lo = v; if (v > hi) hi = v; }
+  lo = Math.min(lo, state.run.cash); hi = Math.max(hi, state.run.cash);
+  const useLog = state.log && lo > 0 && hi / lo > 1.5;
+  if (useLog) { lo = lo / 1.06; hi = hi * 1.06; } else { const span = hi - lo || 1; lo = Math.max(0, lo - span * 0.08); hi += span * 0.08; }
+  const span = Math.max(1, B - A);
+  const x = (i) => pad.l + ((i - A) / span) * (W - pad.l - pad.r);
+  const y = useLog
+    ? (v) => pad.t + (1 - (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))) * (H - pad.t - pad.b)
+    : (v) => pad.t + (1 - (v - lo) / (hi - lo)) * (H - pad.t - pad.b);
+  geom = { x, y, pad, W, H, span };
+
+  let ticks = useLog ? niceLogTicks(lo, hi) : niceLinTicks(lo, hi);
+  while (ticks.length > 7) ticks = ticks.filter((_, k) => k % 2 === 0);
+  for (const v of ticks) {
+    svg.append(svgEl("line", { x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v), stroke: "var(--grid)", "stroke-width": 1 }));
+    const t = svgEl("text", { x: pad.l - 8, y: y(v) + 4, "text-anchor": "end" }); t.textContent = short$(v); svg.append(t);
+  }
+  svg.append(svgEl("line", { x1: pad.l, x2: W - pad.r, y1: y(state.run.cash), y2: y(state.run.cash), stroke: "var(--axis)", "stroke-width": 1.5, "stroke-dasharray": "2 4" }));
+
+  // x labels: years for long windows, months for short ones
+  const byMonth = span < 300;
+  let last = null, lastX = -99;
+  for (let i = A; i <= B; i++) {
+    const d = g.dates[i], key = byMonth ? d.slice(0, 7) : d.slice(0, 4);
+    if (key === last) continue;
+    last = key;
+    const xi = x(i);
+    if (xi - lastX < 44 || xi > W - pad.r - 16) continue;
+    lastX = xi;
+    const label = byMonth ? MON[+d.slice(5, 7) - 1] + (d.slice(5, 7) === "01" || i === A ? " " + d.slice(2, 4) : "") : d.slice(0, 4);
+    const t = svgEl("text", { x: xi, y: H - 8, "text-anchor": i === A ? "start" : "middle" }); t.textContent = label; svg.append(t);
+    svg.append(svgEl("line", { x1: xi, x2: xi, y1: H - pad.b, y2: H - pad.b + 4, stroke: "var(--axis)" }));
+  }
+  svg.append(svgEl("line", { x1: pad.l, x2: W - pad.r, y1: H - pad.b, y2: H - pad.b, stroke: "var(--axis)" }));
+
+  const order = [...g.models].sort((a, b) => (b.benchmark - a.benchmark) || ((a.name === state.selected) - (b.name === state.selected)));
+  const layer = svgEl("g", {}), dots = svgEl("g", {});
+  svg.append(layer, dots);
+  geom.paths = {};
+  for (const m of order) {
+    const p = svgEl("path", { fill: "none", stroke: colorFor(g, m), "stroke-width": m.name === state.selected ? 2.6 : 1.6,
+      "stroke-linejoin": "round", "stroke-linecap": "round" });
+    if (m.benchmark) p.setAttribute("stroke-dasharray", "5 4");
+    layer.append(p);
+    const c = svgEl("circle", { r: 4.5, fill: colorFor(g, m), stroke: "var(--surface)", "stroke-width": 2 });
+    dots.append(c);
+    geom.paths[m.name] = { m, p, c };
+  }
+  const cross = svgEl("line", { y1: pad.t, y2: H - pad.b, stroke: "var(--ink-2)", "stroke-width": 1, visibility: "hidden" });
+  svg.append(cross);
+  geom.cross = cross;
+  updateSeries();
+}
+
+function updateSeries() {
+  if (!geom) return;
+  const { x, y } = geom, A = state.a, last = state.idx;
+  const dim = state.selected && state.focus;
+  const step = Math.max(1, Math.floor(geom.span / (geom.W - geom.pad.l)));
+  for (const name in geom.paths) {
+    const { m, p, c } = geom.paths[name];
+    let d = "";
+    for (let i = A; i <= last; i += step) d += (i === A ? "M" : "L") + x(i).toFixed(1) + "," + y(Math.max(val(m, i), 1)).toFixed(1);
+    d += "L" + x(last).toFixed(1) + "," + y(Math.max(val(m, last), 1)).toFixed(1);
+    p.setAttribute("d", d);
+    c.setAttribute("cx", x(last)); c.setAttribute("cy", y(Math.max(val(m, last), 1)));
+    const faded = dim && name !== state.selected;
+    p.setAttribute("opacity", faded ? 0.18 : 1);
+    c.setAttribute("opacity", faded ? 0.18 : 1);
+  }
+}
+
+function onHover(ev) {
+  if (!geom) return;
+  const r = $("svg").getBoundingClientRect();
+  const px = (ev.clientX - r.left) * (geom.W / r.width);
+  if (px < geom.pad.l) { hideTip(); return; }
+  let i = state.a + Math.round(((px - geom.pad.l) / (geom.W - geom.pad.l - geom.pad.r)) * geom.span);
+  if (i > state.idx) { hideTip(); return; }
+  i = Math.max(i, state.a);
+  geom.cross.setAttribute("x1", geom.x(i)); geom.cross.setAttribute("x2", geom.x(i));
+  geom.cross.setAttribute("visibility", "visible");
+  const tip = $("tip");
+  tip.replaceChildren(el("div", "d", fmtDate(state.group.dates[i])));
+  for (const { m, v } of rankAt(i)) {
+    const row = el("div", "r");
+    const k = el("span", "k"); k.style.background = colorFor(state.group, m);
+    row.append(k, el("span", "n", m.name), el("span", "v", fmt$(v)));
+    tip.append(row);
+  }
+  tip.hidden = false;
+  const box = $("chart").getBoundingClientRect();
+  const left = ev.clientX - box.left, tw = tip.offsetWidth;
+  tip.style.left = (left + 16 + tw > box.width ? left - tw - 16 : left + 16) + "px";
+  tip.style.top = "16px";
+}
+function hideTip() { $("tip").hidden = true; if (geom) geom.cross.setAttribute("visibility", "hidden"); }
+
+/* ---------- standings ---------- */
+let rowEls = {};
+function buildStandings() {
+  const box = $("standings");
+  box.replaceChildren();
+  rowEls = {};
+  box.style.height = state.group.models.length * ROW_H + "px";
+  for (const m of state.group.models) {
+    const row = el("div", "row");
+    row.tabIndex = 0;
+    row.setAttribute("role", "button");
+    const rank = el("div", "rank"), who = el("div", "who"), nm = el("div", "nm");
+    const key = el("span", "key" + (m.benchmark ? " dash" : "")); key.style.background = colorFor(state.group, m);
+    const label = el("span", null, m.name); label.style.cssText = "min-width:0;overflow:hidden;text-overflow:ellipsis";
+    nm.append(key, label);
+    const bar = el("div", "bar"), fill = el("i"); fill.style.background = colorFor(state.group, m); bar.append(fill);
+    who.append(nm, bar);
+    if (state.filter === "All" && !m.benchmark) { who.title = m.family; }
+    const amt = el("div", "amt"), v = el("div", "v"), p = el("div", "p"); amt.append(v, p);
+    row.append(rank, who, amt);
+    const pick = () => selectModel(m.name);
+    row.onclick = pick;
+    row.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
+    box.append(row);
+    rowEls[m.name] = { row, rank, v, p, fill };
+  }
+}
+
+function updateStandings() {
+  const ranked = rankAt(state.idx);
+  const top = Math.max(...ranked.map((r) => r.v));
+  ranked.forEach(({ m, v }, i) => {
+    const r = rowEls[m.name];
+    r.row.style.transform = `translateY(${i * ROW_H}px)`;
+    r.rank.textContent = i + 1;
+    r.v.textContent = fmt$(v);
+    const ret = (v / state.run.cash - 1) * 100;
+    r.p.textContent = fmtPct(ret);
+    r.p.className = "p " + (ret >= 0 ? "up" : "down");
+    r.fill.style.width = Math.max(1, (v / top) * 100) + "%";
+    r.row.classList.toggle("sel", m.name === state.selected);
+    r.row.classList.toggle("dim", state.focus && m.name !== state.selected);
+    r.row.setAttribute("aria-label", `${i + 1}. ${m.name}, ${fmt$(v)}, ${fmtPct(ret)}`);
+  });
+}
+
+function selectModel(name) {
+  if (state.selected === name) state.focus = !state.focus;
+  else { state.selected = name; state.focus = true; }
+  drawChart();
+  updateStandings();
+  renderTicket();
+  renderScorecard();
+}
+
+/* ---------- about (beside the chart) ---------- */
+function renderAbout() {
+  const g = state.group, m = g.models.find((x) => x.name === state.selected), box = $("about");
+  box.replaceChildren();
+  if (!m) return;
+  const t = el("div", "t");
+  const key = el("span", "key" + (m.benchmark ? " dash" : "")); key.style.background = colorFor(g, m);
+  t.append(key, document.createTextNode(m.name));
+  box.append(t, el("p", null, m.description));
+}
+
+/* ---------- ticket (selected model detail) ---------- */
+function tradeInWindow(x) {
+  if (!state.win) return true;
+  const from = state.group.dates[state.a], to = state.group.dates[state.b];
+  const open = x.entry_date || x.date, close = x.exit_date && x.exit_date !== "open" ? x.exit_date : (x.date || "9999");
+  return open <= to && close >= from;
+}
+
+function renderTicket() {
+  const g = state.group, m = g.models.find((x) => x.name === state.selected);
+  const t = $("ticket");
+  t.replaceChildren();
+  if (!m) return;
+  const head = el("div"), h = el("h3");
+  const key = el("span", "key"); key.style.background = colorFor(g, m);
+  if (m.benchmark) key.style.background = "repeating-linear-gradient(90deg, var(--bench) 0 5px, transparent 5px 8px)";
+  h.append(key, document.createTextNode(m.name));
+  if (!m.benchmark) h.append(el("span", "tag", m.family));
+  head.append(h, el("p", null, m.description));
+  if (m.rules && m.rules.length) {
+    const ul = el("ul", "rules");
+    for (const r of m.rules) ul.append(el("li", null, r));
+    head.append(ul);
+  }
+  t.append(head);
+  renderAbout();
+
+  const stats = el("div", "stats");
+  const addStat = (label, value, cls) => { const s = el("div", "stat"); s.append(el("div", "l", label), el("div", "v" + (cls ? " " + cls : ""), value)); stats.append(s); };
+  if (state.win) {
+    const w = windowStats(m);
+    addStat("Value at end", fmt$(w.value), w.value >= state.run.cash ? "up" : "down");
+    addStat("Return", fmtPct(w.ret), w.ret >= 0 ? "up" : "down");
+    addStat("Sharpe", w.sharpe.toFixed(2));
+    addStat("Worst drawdown", w.dd.toFixed(1) + "%", "down");
+    t.append(el("div", "stats-label", `${fmtDate(g.dates[state.a])} → ${fmtDate(g.dates[state.b])}`), stats);
+  } else {
+    const mt = m.metrics;
+    addStat("Final value", fmt$(mt["Final $"]), mt["Final $"] >= state.run.cash ? "up" : "down");
+    addStat("Annual return", fmtPct(mt["CAGR %"]), mt["CAGR %"] >= 0 ? "up" : "down");
+    addStat("Sharpe", mt["Sharpe"].toFixed(2));
+    addStat("Worst drawdown", mt["Max DD %"].toFixed(1) + "%", "down");
+    if (!m.benchmark) addStat(stockOrders(m) ? "Orders" : "Trades", mt["Trades"].toLocaleString("en-US"));
+    if (mt["Win %"] != null) addStat("Win rate", mt["Win %"].toFixed(0) + "%");
+    t.append(stats);
+  }
+
+  const trades = m.trades.filter(tradeInWindow);
+  if (!m.trades.length) return;
+  const label = el("div", "stats-label");
+  if (!trades.length) { label.textContent = "No trades in this window"; t.append(label); return; }
+  const box = el("div", "tablebox"), table = el("table");
+  const thead = el("thead"), tr = el("tr"), tbody = el("tbody");
+  const multi = trades.some((x) => x.underlying);
+  const stocksT = stockOrders(m);
+  const cols = stocksT
+    ? [["Date"], ["Ticker"], ["Side"], ["Shares", "num"], ["Price", "num"], ["Value", "num"]]
+    : [...(multi ? [["Market"]] : []), ["Opened"], ["Closed"], ["Legs"], ["Contracts", "num"], ["Premium / sh", "num"], ["P&L", "num"], ["Result"]];
+  for (const [c, cls] of cols) tr.append(el("th", cls, c));
+  thead.append(tr);
+  for (const x of [...trades].reverse()) {
+    const r = el("tr");
+    if (stocksT) {
+      const buy = x.shares > 0;
+      r.append(el("td", null, x.date), el("td", null, x.ticker), el("td", buy ? "up" : "down", buy ? "Buy" : "Sell"),
+        el("td", "num", Math.abs(x.shares).toFixed(2)), el("td", "num", "$" + x.price.toFixed(2)),
+        el("td", "num", fmt$(Math.abs(x.shares * x.price))));
+    } else {
+      // fly trades store the credit received; multi trades store the entry value (negative = credit)
+      const prem = x.credit != null ? `$${x.credit.toFixed(2)} credit` : x.entry < 0 ? `$${(-x.entry).toFixed(2)} credit` : `$${x.entry.toFixed(2)} paid`;
+      const pnl = el("td", "num " + (x.pnl >= 0 ? "up" : "down"), (x.pnl >= 0 ? "+" : "") + fmt$(x.pnl));
+      const res = el("td"); res.append(el("span", "tag", x.reason));
+      if (multi) r.append(el("td", null, x.underlying));
+      r.append(el("td", null, x.entry_date), el("td", null, x.exit_date), el("td", null, x.strikes),
+        el("td", "num", x.contracts), el("td", "num", prem), pnl, res);
+    }
+    tbody.append(r);
+  }
+  table.append(thead, tbody);
+  box.append(table);
+  label.textContent = state.win ? `${trades.length} ${stocksT ? "orders" : "trades"} in this window, newest first`
+    : stocksT ? `Last ${trades.length} orders, newest first` : `All ${trades.length} trades, newest first`;
+  t.append(label, box);
+}
+
+/* ---------- scorecard ---------- */
+function renderScorecard() {
+  const g = state.group, table = $("score");
+  table.replaceChildren();
+  const win = !!state.win;
+  $("scorenote").textContent = win ? `${fmtDate(g.dates[state.a])} → ${fmtDate(g.dates[state.b])} · sorted by return` : "full run · sorted by final value";
+  const hasWin = !win && g.models.some((m) => m.metrics["Win %"] != null);
+  const cols = win
+    ? [["#", "num"], ["Model"], ["Value at end", "num"], ["Return", "num"], ["Sharpe", "num"], ["Worst drawdown", "num"]]
+    : [["#", "num"], ["Model"], ["Final value", "num"], ["Total return", "num"], ["Per year", "num"], ["Sharpe", "num"], ["Worst drawdown", "num"], ["Trades", "num"]];
+  if (hasWin) cols.push(["Win rate", "num"]);
+  const thead = el("thead"), tr = el("tr");
+  for (const [c, cls] of cols) tr.append(el("th", cls, c));
+  thead.append(tr);
+  const tbody = el("tbody");
+  const rows = g.models.map((m) => ({ m, w: win ? windowStats(m) : null }));
+  rows.sort((p, q) => win ? q.w.ret - p.w.ret : q.m.metrics["Final $"] - p.m.metrics["Final $"]);
+  rows.forEach(({ m, w }, i) => {
+    const mt = m.metrics, r = el("tr");
+    r.tabIndex = 0;
+    r.classList.toggle("sel", m.name === state.selected);
+    const name = el("td", "nm");
+    const key = el("span"); key.style.cssText = `display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:8px;vertical-align:middle;background:${colorFor(g, m)}`;
+    name.append(key, document.createTextNode(m.name));
+    if (win) {
+      r.append(el("td", "num", i + 1), name, el("td", "num", fmt$(w.value)),
+        el("td", "num " + (w.ret >= 0 ? "up" : "down"), fmtPct(w.ret)),
+        el("td", "num", w.sharpe.toFixed(2)), el("td", "num", w.dd.toFixed(1) + "%"));
+    } else {
+      r.append(el("td", "num", i + 1), name, el("td", "num", fmt$(mt["Final $"])),
+        el("td", "num " + (mt["Total %"] >= 0 ? "up" : "down"), fmtPct(mt["Total %"])),
+        el("td", "num " + (mt["CAGR %"] >= 0 ? "up" : "down"), fmtPct(mt["CAGR %"])),
+        el("td", "num", mt["Sharpe"].toFixed(2)), el("td", "num", mt["Max DD %"].toFixed(1) + "%"),
+        el("td", "num", m.benchmark ? "—" : mt["Trades"].toLocaleString("en-US")));
+      if (hasWin) r.append(el("td", "num", mt["Win %"] != null ? mt["Win %"].toFixed(0) + "%" : "—"));
+    }
+    r.onclick = () => selectModel(m.name);
+    r.onkeydown = (e) => { if (e.key === "Enter") selectModel(m.name); };
+    tbody.append(r);
+  });
+  table.append(thead, tbody);
+}
+
+function renderMethod() {
+  const box = $("method");
+  box.replaceChildren();
+  const add = (strong, text) => { const p = el("p"); p.append(el("strong", null, strong + " "), document.createTextNode(text)); box.append(p); };
+  add("How the race works.", `Every model starts with ${fmt$(state.run.cash)} of fake money on ${fmtDate(state.group.dates[0])}, a fresh simulation for each start date. Models only see data up to the current day. The benchmark is ${DATA.benchmark} bought on day one and held, dividends reinvested.`);
+  add("Windows.", "Picking a window doesn't restart the models. It shows how each running model did over those dates, re-based to the starting cash on the window's first day, so open positions and account size carry over from before.");
+  add("Legends.", "Rules-based versions of how each investor has publicly described their method, trading ETFs. They are approximations, not the investors' actual trades. Dalio All Weather, Antonacci Dual Momentum, Faber GTAA and Minervini were tested and removed because they trailed VOO on both return and Sharpe from most start dates.");
+  add("Stock rules and legends.", "Orders are decided on the close and filled at the next day's open, with 0.05% slippage. Idle cash earns the 3-month T-bill rate; borrowing pays that rate plus 1.5%.");
+  add("Stock list.", "The stock rules trade 10 stocks picked in 2026, so they lean toward companies we already know did well. That flatters them, which is why the benchmark matters.");
+  add("Options are priced by a model, not real quotes.", "Black-Scholes with each market's own CBOE volatility index (VIX9D/VIX for SPY, VXN for QQQ), calibrated to real option chains, paying the bid/ask spread plus $0.65 per contract per leg. QQQ was picked knowing tech did well.");
+  add("Past results.", `Generated ${DATA.generated}. A backtest shows how a rule would have done on one stretch of history, not how it will do next.`);
+}
+
+/* ---------- bias check ---------- */
+function renderAudit() {
+  const a = DATA.audit, box = $("audit");
+  $("auditbox").hidden = !a;
+  if (!a) return;
+  box.replaceChildren();
+  const names = new Set(state.group.models.map((m) => m.name));
+  const look = a.lookahead.filter((x) => names.has(x.model));
+  const checks = el("div", "checks");
+  const card = (title, status, big, text) => {
+    const c = el("div", "check"), h = el("div", "h");
+    h.append(el("span", "pill " + status[0], status[1]), document.createTextNode(title));
+    c.append(h);
+    if (big) c.append(el("div", "big", big));
+    c.append(el("p", null, text));
+    checks.append(c);
+  };
+  if (look.length) {
+    const passed = look.filter((x) => x.pass).length;
+    card("No peeking at the future", passed === look.length ? ["ok", "pass"] : ["bad", "fail"],
+      `${passed} / ${look.length} models pass`,
+      "Each model was re-run on data cut off at earlier dates. Its account value up to each cutoff matched the full run to the cent, so no decision used later prices.");
+  }
+  const hasFly = state.group.models.some((m) => m.name.startsWith("Weekly Iron Fly"));
+  const hasMulti = state.group.models.some((m) => m.name.startsWith("QQQ Trend Calls"));
+  if (hasFly && a.calibration) {
+    const c = a.calibration;
+    const diff = (c.model_fly / c.real_fly - 1) * 100;
+    card("Prices match the real market", Math.abs(diff) < 5 ? ["ok", "close"] : ["warn", "check"],
+      `$${c.model_fly.toFixed(2)} model vs $${c.real_fly.toFixed(2)} real`,
+      `Credit for a ${c.days}-day ${c.strikes} iron fly on ${fmtDate(c.quote_date)}, from real SPY quotes. Model is ${diff >= 0 ? "+" : ""}${diff.toFixed(1)}% vs the market mid. One day of quotes, so treat it as a sanity check.`);
+  }
+  if (hasMulti && a.multi_calibration) {
+    const parts = Object.entries(a.multi_calibration).map(([u, c]) => `${u}: IV ${c.atm_iv.toFixed(1)}% (index ${c.vol_index.toFixed(1)}), spread $${(c.slippage * 2).toFixed(2)}`);
+    card("Prices fitted to real chains", ["ok", "fitted"], `${parts.length} markets`,
+      `Fitted on ${fmtDate(Object.values(a.multi_calibration)[0].asof)} from ~35-day options. ${parts.join(" · ")}.`);
+  }
+  if (hasFly && a.weekly_edge) {
+    const e = a.weekly_edge;
+    card("Real edge per trade", e.margin_pct < 15 ? ["warn", "thin"] : ["ok", "solid"],
+      `${e.avg_pnl >= 0 ? "+" : ""}$${e.avg_pnl.toFixed(0)} avg · ${e.win_rate.toFixed(0)}% wins`,
+      `Weekly iron fly at 1 contract over ${e.trades} trades (${a.edge_period}). Worst week −$${Math.abs(e.worst).toFixed(0)}. If real options were priced ${e.margin_pct.toFixed(0)}% cheaper than the model assumes, this edge drops to zero.`);
+  }
+  box.append(checks);
+}
+
+/* ---------- random-window tournament ---------- */
+function mulberry32(a) {
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+const pctile = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(q * (sorted.length - 1))))];
+
+function renderTournament() {
+  for (const b of document.querySelectorAll("[data-len]")) b.setAttribute("aria-pressed", +b.dataset.len === state.tLen);
+  const g = state.group, d = g.dates, L = state.tLen, table = $("ttable");
+  table.replaceChildren();
+  if (d.length <= L + 1) {
+    $("tsummary").textContent = "This run is too short for that window length. Pick an earlier start date or a shorter length.";
+    $("tnote").textContent = "";
+    return;
+  }
+  const rnd = mulberry32(state.tSeed * 9973 + L);
+  const bench = g.models.find((m) => m.benchmark);
+  const rets = new Map(g.models.map((m) => [m, []]));
+  const wins = new Map(g.models.map((m) => [m, 0]));
+  for (let k = 0; k < N_WINDOWS; k++) {
+    const s = Math.floor(rnd() * (d.length - L)), e = s + L;
+    let best = null, bestR = -Infinity;
+    for (const m of g.models) {
+      const r = (m.equity[e] / m.equity[s] - 1) * 100;
+      rets.get(m).push(r);
+      if (r > bestR) { bestR = r; best = m; }
+    }
+    wins.set(best, wins.get(best) + 1);
+  }
+  const bR = rets.get(bench);
+  const rows = g.models.map((m) => {
+    const r = rets.get(m), sorted = [...r].sort((x, y) => x - y);
+    return { m, beat: m.benchmark ? null : r.filter((x, k) => x > bR[k]).length / N_WINDOWS * 100,
+      pos: r.filter((x) => x > 0).length / N_WINDOWS * 100, won: wins.get(m) / N_WINDOWS * 100,
+      med: pctile(sorted, 0.5), p10: pctile(sorted, 0.1), p90: pctile(sorted, 0.9),
+      worst: sorted[0], best: sorted[sorted.length - 1] };
+  }).sort((x, y) => (y.beat ?? -1) - (x.beat ?? -1));
+
+  const lo = Math.min(0, ...rows.map((r) => r.p10)), hi = Math.max(0, ...rows.map((r) => r.p90));
+  const W = 150, sx = (v) => 6 + (v - lo) / (hi - lo || 1) * (W - 12);
+  const cols = [["#", "num"], ["Model"], ["Beat VOO", "num"], ["Made money", "num"], ["Won outright", "num"],
+                ["Median", "num"], ["Worst", "num"], ["Best", "num"], ["Typical range (10th–90th)"]];
+  const thead = el("thead"), tr = el("tr");
+  for (const [c, cls] of cols) tr.append(el("th", cls, c));
+  thead.append(tr);
+  const tbody = el("tbody");
+  rows.forEach((r, i) => {
+    const row = el("tr");
+    row.tabIndex = 0;
+    row.classList.toggle("sel", r.m.name === state.selected);
+    row.style.cursor = "pointer";
+    const name = el("td", "nm");
+    const key = el("span"); key.style.cssText = `display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:8px;vertical-align:middle;background:${colorFor(g, r.m)}`;
+    name.append(key, document.createTextNode(r.m.name));
+    const beat = el("td", "num");
+    if (r.beat == null) beat.textContent = "benchmark";
+    else {
+      const wrap = el("div", "beat"), track = el("span", "track"), fill = el("i");
+      fill.style.width = r.beat + "%"; fill.style.background = colorFor(g, r.m);
+      track.append(fill); wrap.append(track, el("span", r.beat >= 50 ? "up" : "down", r.beat.toFixed(0) + "%"));
+      beat.append(wrap);
+    }
+    const svg = svgEl("svg", { width: W, height: 16, class: "whisk", role: "img",
+      "aria-label": `10th to 90th percentile ${fmtPct(r.p10)} to ${fmtPct(r.p90)}, median ${fmtPct(r.med)}` });
+    svg.append(svgEl("line", { x1: sx(0), x2: sx(0), y1: 1, y2: 15, stroke: "var(--axis)", "stroke-width": 1 }));
+    svg.append(svgEl("line", { x1: sx(r.p10), x2: sx(r.p90), y1: 8, y2: 8, stroke: colorFor(g, r.m), "stroke-width": 3, "stroke-linecap": "round" }));
+    svg.append(svgEl("circle", { cx: sx(r.med), cy: 8, r: 4, fill: colorFor(g, r.m), stroke: "var(--surface)", "stroke-width": 2 }));
+    const range = el("td"); range.append(svg);
+    row.append(el("td", "num", i + 1), name, beat, el("td", "num", r.pos.toFixed(0) + "%"), el("td", "num", r.won.toFixed(0) + "%"),
+      el("td", "num " + (r.med >= 0 ? "up" : "down"), fmtPct(r.med)),
+      el("td", "num down", fmtPct(r.worst)), el("td", "num up", fmtPct(r.best)), range);
+    row.onclick = () => selectModel(r.m.name);
+    row.onkeydown = (e) => { if (e.key === "Enter") selectModel(r.m.name); };
+    tbody.append(row);
+  });
+  table.append(thead, tbody);
+
+  const lenName = { 21: "1-month", 63: "3-month", 126: "6-month", 252: "1-year" }[L];
+  const top = rows.find((r) => r.beat != null);
+  const steady = [...rows].filter((r) => !r.m.benchmark).sort((x, y) => y.pos - x.pos)[0];
+  $("tnote").textContent = `${N_WINDOWS} windows · draw #${state.tSeed}`;
+  const sum = $("tsummary");
+  sum.replaceChildren();
+  sum.append(`${N_WINDOWS} random ${lenName} windows between ${fmtDate(d[0])} and ${fmtDate(d[d.length - 1])}. `);
+  sum.append(el("strong", null, top.m.name), ` beat ${DATA.benchmark} most often (${top.beat.toFixed(0)}% of windows). `);
+  sum.append(el("strong", null, steady.m.name), ` made money most often (${steady.pos.toFixed(0)}%). `);
+  sum.append("Windows overlap, so treat small differences as noise.");
+}
+
+/* ---------- playback ---------- */
+const PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h3v10H2zM7 1h3v10H7z"/></svg>';
+function setPlayLabel() { $("play").innerHTML = (state.playing ? PAUSE : PLAY) + (state.playing ? "Pause" : "Replay race"); }
+let raf = null, lastT = 0;
+function play() {
+  if (reduceMotion) { state.idx = state.b; update(); return; }
+  if (state.idx >= state.b) state.idx = state.a;
+  state.playing = true; setPlayLabel(); lastT = performance.now();
+  const len = state.b - state.a;
+  const perMs = len / (len < 120 ? 5000 : 12000);
+  let acc = state.idx;
+  const tick = (t) => {
+    acc += (t - lastT) * perMs; lastT = t;
+    state.idx = Math.min(Math.floor(acc), state.b);
+    update();
+    if (state.idx >= state.b) { stop(); return; }
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+}
+function stop() { state.playing = false; if (raf) cancelAnimationFrame(raf); raf = null; setPlayLabel(); }
+
+function update() {
+  $("scrub").value = state.idx;
+  $("date").textContent = fmtDate(state.group.dates[state.idx]);
+  updateSeries();
+  updateStandings();
+}
+
+/* ---------- boot ---------- */
+function boot() {
+  if (!DATA) { $("ticket").append(el("p", "empty", "No results yet. Run: .venv/bin/python run.py")); return; }
+  const sel = $("start");
+  for (const start of [...new Set(DATA.runs.map((r) => r.start))].sort()) {
+    const o = el("option", null, start.endsWith("-01-01") ? "Jan " + start.slice(0, 4) : fmtDate(start));
+    o.value = start;
+    sel.append(o);
+  }
+  sel.onchange = (e) => selectStart(e.target.value);
+  const csel = $("cash");
+  for (const c of [...new Set(DATA.runs.map((r) => r.cash))].sort((x, y) => x - y)) {
+    const o = el("option", null, fmt$(c));
+    o.value = String(c);
+    csel.append(o);
+  }
+  csel.onchange = (e) => selectStart(state.run.start, +e.target.value);
+  $("play").onclick = () => (state.playing ? stop() : play());
+  $("scrub").oninput = (e) => { stop(); state.idx = +e.target.value; update(); };
+  $("log").onchange = (e) => { state.log = e.target.checked; drawChart(); };
+  $("whole").onclick = () => setWindow(null);
+  $("randmonth").onclick = randomMonth;
+  const onDate = () => {
+    const from = $("from").value, to = $("to").value;
+    if (from && to && from < to) showWindow({ from, to });
+  };
+  $("from").onchange = onDate;
+  $("to").onchange = onDate;
+  $("svg").addEventListener("pointermove", onHover);
+  $("svg").addEventListener("pointerleave", hideTip);
+  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawChart, 120); });
+  setPlayLabel();
+  state.filter = store.get("arena.filter") || "All";
+  for (const b of document.querySelectorAll("[data-len]")) {
+    b.onclick = () => { state.tLen = +b.dataset.len; renderTournament(); };
+  }
+  $("reshuffle").onclick = () => { state.tSeed++; renderTournament(); };
+  const savedCash = +store.get("arena.cash");
+  const cash = DATA.runs.some((r) => r.cash === savedCash) ? savedCash : DATA.default_cash;
+  selectStart(store.get("arena.start") || DATA.runs[0].start, cash);
+}
+boot();
+</script>
