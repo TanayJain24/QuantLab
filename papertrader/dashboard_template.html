@@ -16,6 +16,9 @@
   --hover: rgba(11, 11, 11, 0.04);
   --up: #006300;
   --down: #c03030;
+  --warn: #9a5b00;
+  --pos: #2a78d6;
+  --neg: #e34948;
   --bench: #6f6d68;
   --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #4a3aa7;
   --f-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
@@ -26,7 +29,7 @@
   :root:not([data-theme="light"]) {
     --bg: #0d0d0d; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7; --muted: #8f8d86;
     --grid: #2c2c2a; --axis: #383835; --line: rgba(255, 255, 255, 0.10); --hover: rgba(255, 255, 255, 0.05);
-    --up: #2fbf2f; --down: #f07070; --bench: #a3a19a;
+    --up: #2fbf2f; --down: #f07070; --bench: #a3a19a; --warn: #e0a030; --pos: #3987e5; --neg: #e66767;
     --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #008300; --s7: #9085e9;
     color-scheme: dark;
   }
@@ -34,7 +37,7 @@
 :root[data-theme="dark"] {
   --bg: #0d0d0d; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7; --muted: #8f8d86;
   --grid: #2c2c2a; --axis: #383835; --line: rgba(255, 255, 255, 0.10); --hover: rgba(255, 255, 255, 0.05);
-  --up: #2fbf2f; --down: #f07070; --bench: #a3a19a;
+  --up: #2fbf2f; --down: #f07070; --bench: #a3a19a; --warn: #e0a030; --pos: #3987e5; --neg: #e66767;
   --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #008300; --s7: #9085e9;
   color-scheme: dark;
 }
@@ -158,7 +161,38 @@ tbody tr:last-child td { border-bottom: 0; }
 .check { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; display: grid; gap: 6px; align-content: start; }
 .check .h { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .pill { font: 600 11px/1 var(--f-body); letter-spacing: 0.04em; text-transform: uppercase; padding: 4px 7px; border-radius: 999px; border: 1px solid currentColor; flex: none; }
-.pill.ok { color: var(--up); } .pill.warn { color: #b26b00; } .pill.bad { color: var(--down); }
+.pill.ok { color: var(--up); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--down); }
+.pill.mid { color: var(--ink-2); } .pill.info { color: var(--pos); }
+.report { padding: 12px 16px 16px; display: grid; gap: 12px; }
+.report .intro { margin: 0; color: var(--ink-2); font-size: 13px; max-width: 95ch; }
+.report .intro strong { color: var(--ink); }
+.report table td.nm { font-family: var(--f-body); font-weight: 600; }
+.report tbody tr.row-main { cursor: pointer; }
+.report tbody tr.row-main:hover { background: var(--hover); }
+.report tbody tr.sel { background: var(--hover); }
+.scorebar { display: inline-flex; align-items: center; gap: 8px; }
+.scorebar .track { width: 64px; height: 6px; background: var(--grid); border-radius: 3px; overflow: hidden; }
+.scorebar .track i { display: block; height: 100%; background: var(--ink-2); border-radius: 3px; }
+.detail td { white-space: normal; background: var(--bg); font-family: var(--f-body); }
+.detail ul { margin: 4px 0 8px; padding-left: 18px; display: grid; gap: 3px; color: var(--ink); }
+.gates { display: flex; flex-wrap: wrap; gap: 6px; }
+.gate { font: 600 11px/1 var(--f-body); padding: 4px 7px; border-radius: 4px; border: 1px solid var(--line); }
+.gate.pass { color: var(--up); } .gate.fail { color: var(--down); }
+th[title] { cursor: help; text-decoration: underline dotted var(--axis); text-underline-offset: 3px; }
+.heat td.cell { text-align: right; color: var(--ink); }
+.evo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.evo { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; display: grid; gap: 8px; align-content: start; }
+.evo h4 { margin: 0; font: 700 15px/1.25 var(--f-body); display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.evo .lineage { font-size: 12px; color: var(--ink-2); }
+.evo .lineage strong { color: var(--ink); font-weight: 600; }
+.evo .kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; font-size: 12px; }
+.evo .kv div span { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.evo .kv div b { font: 600 13px var(--f-data); }
+.evo .checks-list { margin: 0; padding: 0; list-style: none; font-size: 12px; display: grid; gap: 2px; }
+.evo svg text { font: 10px var(--f-data); fill: var(--muted); }
+details.gloss summary { cursor: pointer; font-weight: 600; }
+details.gloss dl { display: grid; grid-template-columns: minmax(140px, max-content) 1fr; gap: 6px 16px; margin: 10px 0 0; font-size: 13px; }
+details.gloss dt { font-weight: 600; } details.gloss dd { margin: 0; color: var(--ink-2); }
 .check p { margin: 0; color: var(--ink-2); font-size: 13px; }
 .check .big { font: 600 18px/1.3 var(--f-data); color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .row, .who .bar i { transition: none; } }
@@ -232,12 +266,42 @@ tbody tr:last-child td { border-bottom: 0; }
     <div style="padding: 12px 16px 16px"><div class="tablebox"><table class="score" id="score"></table></div></div>
   </section>
 
+  <section class="panel">
+    <div class="panel-head"><h2>Report card vs VOO</h2><span class="note" id="rcnote"></span></div>
+    <div class="report">
+      <p class="intro" id="rcintro"></p>
+      <div class="tablebox" style="max-height:none"><table id="rctable"></table></div>
+    </div>
+  </section>
+
+  <section class="panel" id="holdbox" hidden>
+    <div class="panel-head"><h2>Holdout: 2020–2023 vs 2024 onward</h2><span class="note">the test evolved models never saw</span></div>
+    <div class="report">
+      <p class="intro" id="holdintro"></p>
+      <div class="tablebox" style="max-height:none"><table id="holdtable"></table></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Year by year vs VOO</h2><span class="note">model's return minus VOO's, percentage points</span></div>
+    <div class="report"><div class="tablebox" style="max-height:none"><table class="heat" id="heattable"></table></div></div>
+  </section>
+
+  <section class="panel" id="evobox" hidden>
+    <div class="panel-head"><h2>Evolution</h2><span class="note" id="evonote"></span></div>
+    <div class="report">
+      <p class="intro" id="evointro"></p>
+      <div class="evo-grid" id="evogrid"></div>
+    </div>
+  </section>
+
   <section class="panel" id="auditbox" hidden>
     <div class="panel-head"><h2>Bias check</h2><span class="note">from audit.py</span></div>
     <div class="audit" id="audit"></div>
   </section>
 
   <section class="method" id="method"></section>
+  <details class="method gloss" id="glossary"><summary>What every metric means</summary><dl id="glosslist"></dl></details>
 </div>
 
 <script>
@@ -393,6 +457,7 @@ function selectGroup(filter, keepSelection) {
   renderMethod();
   renderAudit();
   renderTournament();
+  renderBreakdown();
   renderAll();
 }
 
@@ -584,6 +649,7 @@ function selectModel(name) {
   updateStandings();
   renderTicket();
   renderScorecard();
+  renderBreakdown();
 }
 
 /* ---------- about (beside the chart) ---------- */
@@ -872,6 +938,242 @@ function renderTournament() {
   sum.append(el("strong", null, top.m.name), ` beat ${DATA.benchmark} most often (${top.beat.toFixed(0)}% of windows). `);
   sum.append(el("strong", null, steady.m.name), ` made money most often (${steady.pos.toFixed(0)}%). `);
   sum.append("Windows overlap, so treat small differences as noise.");
+}
+
+/* ---------- breakdown: report card, holdout, calendar, evolution ---------- */
+const GRADE_PILL = { Strong: "ok", Promising: "warn", Inconclusive: "mid", Weak: "bad", Benchmark: "info" };
+const LABEL_PILL = { "GENUINE EDGE": "ok", "PROMISING / NOT PROVEN": "warn", "RISK REDUCER": "info",
+                     "NO EDGE": "mid", "OVERFIT": "bad", "BENCHMARK": "info", "NO TEST DATA": "mid" };
+const GATE_NAMES = { g0: "Enough data", g1a: "Sharpe beats VOO (80% sure)", g1b: "Drawdown no worse",
+  g1c: "Bad days no worse", g2a: "Wins 12-month windows", g2b: "Rolling 12m ahead", g2c: "Not one lucky year",
+  g2d: "Up/down capture", g3a: "PSR vs VOO ≥ 90%", g3b: "Deflated Sharpe ≥ 95%" };
+const methodTip = (key) => (DATA.methods || []).find((m) => m.key === key)?.explain || "";
+const pct = (x, d = 1) => x == null ? "—" : (x * 100).toFixed(d) + "%";
+const num = (x, d = 2) => x == null ? "—" : x.toFixed(d);
+let openReport = null;
+
+function keyCell(g, m) {
+  const td = el("td", "nm");
+  const key = el("span"); key.style.cssText = `display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:8px;vertical-align:middle;background:${colorFor(g, m)}`;
+  td.append(key, document.createTextNode(m.name));
+  return td;
+}
+function headRow(table, cols) {
+  const thead = el("thead"), tr = el("tr");
+  for (const [label, cls, tip] of cols) { const th = el("th", cls, label); if (tip) th.title = tip; tr.append(th); }
+  thead.append(tr); table.append(thead);
+}
+
+function renderBreakdown() {
+  renderReportCard();
+  renderHoldout();
+  renderHeat();
+  renderEvolution();
+  renderGlossary();
+}
+
+function renderReportCard() {
+  const g = state.group, ev = state.run.evaluation, table = $("rctable");
+  table.replaceChildren();
+  if (!ev) return;
+  const d = state.run.dates;
+  $("rcnote").textContent = `${fmtDate(d[0])} → ${fmtDate(d[d.length - 1])} · ranked by grade, then luck-adjusted confidence`;
+  const names = new Set(g.models.map((m) => m.name));
+  const rows = g.models.map((m) => ({ m, v: ev.verdicts[m.name], s: ev.models[m.name], w: ev.windows["252"]?.[m.name] }))
+    .filter((r) => r.v && r.s).sort((a, b) => a.v.rank - b.v.rank);
+  const counts = {};
+  for (const r of rows) counts[r.v.grade] = (counts[r.v.grade] || 0) + 1;
+  const intro = $("rcintro");
+  intro.replaceChildren();
+  intro.append("Every model is graded against ", el("strong", null, `${DATA.benchmark}`),
+    " on risk-adjusted return, drawdowns, consistency across random 12-month windows, and a luck adjustment for how many variants were tried (the Deflated Sharpe). ",
+    `${counts.Strong || 0} strong, ${counts.Promising || 0} promising, ${counts.Inconclusive || 0} inconclusive, ${counts.Weak || 0} weak. `,
+    ev.pbo ? `Chance the top model here is just the luckiest one (PBO): ${pct(ev.pbo.pbo, 0)}. ` : "",
+    "Click a row for the reasons.");
+  headRow(table, [["#", "num"], ["Model"], ["Grade"], ["Score", "num", "Points from the gates: risk-adjusted return, drawdown, tail risk, consistency and significance (0-100)."],
+    ["Sharpe", "num", methodTip("sharpe")], ["Sortino", "num", methodTip("sortino")], ["Calmar", "num", methodTip("calmar")],
+    ["Worst drop", "num", methodTip("max_dd")], ["Alpha / yr", "num", methodTip("alpha_ann")], ["Beta", "num", methodTip("beta")],
+    ["Up / down capture", "num", methodTip("up_capture") + " " + methodTip("down_capture")],
+    ["Wins 12m", "num", methodTip("windows.beat_pct")], ["P(beats VOO)", "num", methodTip("boot_p_sharpe_beats_bench")],
+    ["Deflated Sharpe", "num", methodTip("dsr")]]);
+  const tbody = el("tbody");
+  rows.forEach(({ m, v, s, w }, i) => {
+    const r = el("tr", "row-main");
+    r.tabIndex = 0;
+    r.classList.toggle("sel", m.name === state.selected);
+    const gradeTd = el("td"); gradeTd.append(el("span", "pill " + GRADE_PILL[v.grade], v.grade));
+    const sc = el("td", "num"), wrap = el("span", "scorebar"), track = el("span", "track"), fill = el("i");
+    fill.style.width = v.score + "%"; track.append(fill); wrap.append(track, document.createTextNode(Math.round(v.score))); sc.append(wrap);
+    const alpha = s.alpha_ann == null ? "—" : `${fmtPct(s.alpha_ann * 100)} (t ${num(s.alpha_t, 1)})`;
+    r.append(el("td", "num", i + 1), keyCell(g, m), gradeTd, sc, el("td", "num", num(s.sharpe)), el("td", "num", num(s.sortino)),
+      el("td", "num", num(s.calmar)), el("td", "num down", pct(s.max_dd, 0)), el("td", "num", m.benchmark ? "—" : alpha),
+      el("td", "num", num(s.beta)), el("td", "num", m.benchmark ? "—" : `${pct(s.up_capture, 0)} / ${pct(s.down_capture, 0)}`),
+      el("td", "num", m.benchmark || !w ? "—" : w.beat_pct.toFixed(0) + "%"),
+      el("td", "num", m.benchmark ? "—" : pct(s.boot_p_sharpe_beats_bench, 0)),
+      el("td", "num", m.benchmark ? "—" : pct(s.dsr, 0)));
+    const toggle = () => { openReport = openReport === m.name ? null : m.name; renderReportCard(); };
+    r.onclick = toggle;
+    r.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } };
+    tbody.append(r);
+    if (openReport === m.name) {
+      const dr = el("tr", "detail"), td = el("td");
+      td.colSpan = 14;
+      const ul = el("ul");
+      for (const reason of v.reasons) ul.append(el("li", null, reason));
+      const gates = el("div", "gates");
+      for (const [k, ok] of Object.entries(v.gates || {})) gates.append(el("span", "gate " + (ok ? "pass" : "fail"), (ok ? "✓ " : "✗ ") + (GATE_NAMES[k] || k)));
+      const extra = el("div", "stats-label");
+      extra.textContent = `Deflated Sharpe counts ${s.dsr_n_trials ?? "?"} variant(s) tried · bootstrap excess growth 5th–95th pct: ${s.boot_excess_cagr_ci ? s.boot_excess_cagr_ci.map((x) => fmtPct(x * 100)).join(" … ") : "—"} per year`;
+      td.append(ul, gates, extra);
+      dr.append(td);
+      tbody.append(dr);
+    }
+  });
+  table.append(tbody);
+}
+
+function renderHoldout() {
+  const h = state.run.holdout, box = $("holdbox"), table = $("holdtable");
+  box.hidden = !h;
+  table.replaceChildren();
+  if (!h) return;
+  const g = state.group, tr = h.train.models, te = h.test.models, benchName = g.models.find((m) => m.benchmark).name;
+  const intro = $("holdintro");
+  intro.replaceChildren();
+  intro.append("Evolved models were picked using ", el("strong", null, "2020–2023 only"),
+    `, so 2024 onward is a true out-of-sample test for them. Hand-built models were chosen after seeing every year (from ${DATA.hand_built_trials} models tried), so their 2024+ column is not a clean test. `,
+    `${DATA.benchmark}'s Sharpe was ${num(tr[benchName].sharpe)} in training and ${num(te[benchName].sharpe)} in the test period.`);
+  headRow(table, [["Model"], ["Type"], ["Sharpe 2020–23", "num", methodTip("sharpe")], ["Sharpe 2024+", "num", methodTip("sharpe")],
+    ["Return / yr 2024+", "num", methodTip("cagr")], ["Worst drop 2024+", "num", methodTip("max_dd")],
+    ["P(beats VOO) 2024+", "num", methodTip("boot_p_sharpe_beats_bench")], ["Verdict", null,
+    "GENUINE EDGE: passed every gate in training and still beat VOO after. PROMISING: good but not statistically proven. RISK REDUCER: much smaller drawdowns. NO EDGE: didn't beat VOO. OVERFIT: looked good in training, fell apart after."]]);
+  const tbody = el("tbody");
+  const order = g.models.filter((m) => tr[m.name] && te[m.name]).sort((a, b) => te[b.name].sharpe - te[a.name].sharpe);
+  for (const m of order) {
+    const r = el("tr");
+    r.classList.toggle("sel", m.name === state.selected);
+    const type = m.benchmark ? "benchmark" : m.family === "Evolved" ? (m.promoted ? "evolved · promoted" : "evolved") : "hand-built";
+    const lab = h.labels[m.name], verdict = el("td"); verdict.append(el("span", "pill " + (LABEL_PILL[lab] || "mid"), lab));
+    const d = te[m.name].sharpe - te[benchName].sharpe;
+    r.append(keyCell(g, m), el("td", null, type), el("td", "num", num(tr[m.name].sharpe)),
+      el("td", "num " + (m.benchmark ? "" : d >= 0 ? "up" : "down"), num(te[m.name].sharpe)),
+      el("td", "num", pct(te[m.name].cagr)), el("td", "num down", pct(te[m.name].max_dd, 0)),
+      el("td", "num", m.benchmark ? "—" : pct(te[m.name].boot_p_sharpe_beats_bench, 0)), verdict);
+    r.style.cursor = "pointer";
+    r.onclick = () => selectModel(m.name);
+    tbody.append(r);
+  }
+  table.append(tbody);
+}
+
+function renderHeat() {
+  const g = state.group, ev = state.run.evaluation, table = $("heattable");
+  table.replaceChildren();
+  if (!ev) return;
+  const bench = g.models.find((m) => m.benchmark).name;
+  const years = Object.keys(ev.calendar[bench] || {}).sort();
+  headRow(table, [["Model"], ...years.map((y) => [y, "num"]), ["Years ahead", "num"]]);
+  const tbody = el("tbody");
+  const tr0 = el("tr");
+  tr0.append(keyCell(g, g.models.find((m) => m.benchmark)));
+  for (const y of years) tr0.append(el("td", "num", fmtPct(ev.calendar[bench][y] * 100) + " (VOO)"));
+  tr0.append(el("td", "num", "—"));
+  tbody.append(tr0);
+  for (const m of g.models.filter((x) => !x.benchmark)) {
+    const r = el("tr");
+    r.append(keyCell(g, m));
+    let ahead = 0;
+    for (const y of years) {
+      const ex = (ev.calendar[m.name]?.[y] ?? 0) - ev.calendar[bench][y];
+      if (ex > 0) ahead++;
+      const td = el("td", "num cell", (ex > 0 ? "+" : "") + (ex * 100).toFixed(1));
+      const k = Math.min(1, Math.abs(ex) / 0.3);
+      td.style.background = `color-mix(in srgb, var(${ex >= 0 ? "--pos" : "--neg"}) ${Math.round(8 + k * 45)}%, var(--surface))`;
+      td.title = `${m.name} ${y}: ${fmtPct(ev.calendar[m.name][y] * 100)} vs VOO ${fmtPct(ev.calendar[bench][y] * 100)}`;
+      r.append(td);
+    }
+    r.append(el("td", "num", `${ahead} / ${years.length}`));
+    r.style.cursor = "pointer";
+    r.onclick = () => selectModel(m.name);
+    tbody.append(r);
+  }
+  table.append(tbody);
+}
+
+function evoChart(f) {
+  const W = 300, H = 120, pad = { l: 34, r: 8, t: 8, b: 18 };
+  const vals = f.trials.map((t) => t.fitness).filter((x) => x != null && isFinite(x) && x > -5);
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const gens = Math.max(...f.trials.map((t) => t.gen));
+  const x = (gn) => pad.l + gn / Math.max(1, gens) * (W - pad.l - pad.r);
+  const y = (v) => pad.t + (1 - (v - lo) / ((hi - lo) || 1)) * (H - pad.t - pad.b);
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img",
+    "aria-label": `Train fitness of every variant by generation; best ${num(f.generations[f.generations.length - 1].best_fitness)}` });
+  for (const v of [lo, (lo + hi) / 2, hi]) {
+    svg.append(svgEl("line", { x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v), stroke: "var(--grid)" }));
+    const t = svgEl("text", { x: pad.l - 4, y: y(v) + 3, "text-anchor": "end" }); t.textContent = v.toFixed(2); svg.append(t);
+  }
+  for (let gn = 0; gn <= gens; gn++) {
+    const t = svgEl("text", { x: x(gn), y: H - 4, "text-anchor": "middle" }); t.textContent = gn === gens ? `g${gn} fill` : `g${gn}`; svg.append(t);
+  }
+  f.trials.forEach((t, k) => {
+    if (t.fitness == null || !isFinite(t.fitness) || t.fitness <= -5) return;
+    const jitter = ((k * 37) % 11 - 5) * 1.6;
+    svg.append(svgEl("circle", { cx: x(t.gen) + jitter, cy: y(t.fitness), r: 2.5, fill: "var(--axis)" }));
+  });
+  let d = "";
+  f.generations.forEach((gn) => { if (gn.best_fitness != null) d += (d ? "L" : "M") + x(gn.gen) + "," + y(gn.best_fitness); });
+  svg.append(svgEl("path", { d, fill: "none", stroke: "var(--s4)", "stroke-width": 2 }));
+  f.generations.forEach((gn) => { if (gn.best_fitness != null) svg.append(svgEl("circle", { cx: x(gn.gen), cy: y(gn.best_fitness), r: 4, fill: "var(--s4)", stroke: "var(--surface)", "stroke-width": 2 })); });
+  return svg;
+}
+
+function renderEvolution() {
+  const evo = DATA.evolution, box = $("evobox"), grid = $("evogrid");
+  box.hidden = !evo;
+  grid.replaceChildren();
+  if (!evo) return;
+  const p = evo.protocol;
+  $("evonote").textContent = `${evo.total_trials} variants tried · ${p.generations} generations · seed ${p.seed}`;
+  const intro = $("evointro");
+  intro.replaceChildren();
+  intro.append("Each family started from an existing model and searched a small grid of settings fixed in advance. Every generation mutated the best variants one step at a time and crossed them over, scored ",
+    el("strong", null, "only on 2020–2023"),
+    ", with credit only for settings whose neighbours also did well. A finalist replaces its parent only if it beats it clearly, sits on a plateau, the family's overfitting probability (PBO) is under 50%, and its Deflated Sharpe is at least 90%. Grey dots are every variant tried; the line is the best score each generation.");
+  const holdRun = DATA.runs.find((r) => r.holdout && r.cash === state.run.cash);
+  for (const [fam, f] of Object.entries(evo.families)) {
+    const fin = f.finalist, pr = fin.promotion || {};
+    const card = el("div", "evo"), h = el("h4");
+    h.append(document.createTextNode(fam), el("span", "pill " + (fin.is_seed ? "mid" : pr.promoted ? "ok" : "warn"),
+      fin.is_seed ? "parent kept" : pr.promoted ? "promoted" : "not promoted"));
+    const lin = el("div", "lineage");
+    lin.append(document.createTextNode(`${f.parent} → `), el("strong", null, fin.name));
+    const kv = el("div", "kv");
+    const add = (k, v) => { const d = el("div"); d.append(el("span", null, k), el("b", null, v)); kv.append(d); };
+    add("Trials", `${f.n_trials} of ${f.space_size.toLocaleString("en-US")}`);
+    add("Beat parent by", num(fin.beats_parent_by));
+    add("Train Sharpe", num(fin.train.sharpe));
+    add("PBO", pr.pbo == null ? "—" : pct(pr.pbo, 0));
+    add("Deflated Sharpe", pr.dsr == null ? "—" : pct(pr.dsr, 0));
+    const te = holdRun?.holdout.test.models;
+    const bn = holdRun?.models.find((m) => m.benchmark).name;
+    add("Sharpe 2024+", te && te[fin.name] ? `${num(te[fin.name].sharpe)} vs ${num(te[f.parent]?.sharpe)} parent · ${num(te[bn].sharpe)} VOO` : "—");
+    const checks = el("ul", "checks-list");
+    const NAMES = { beats_parent_by_0_15: "Beats parent by ≥ 0.15", plateau: "Neighbours also good (plateau)",
+                    pbo_below_0_5: "PBO below 50%", dsr_at_least_0_90: "Deflated Sharpe ≥ 90%" };
+    for (const [k, ok] of Object.entries(pr.checks || {})) checks.append(el("li", ok ? "up" : "down", (ok ? "✓ " : "✗ ") + (NAMES[k] || k)));
+    card.append(h, lin, evoChart(f), kv, checks);
+    card.style.cursor = "pointer";
+    card.title = "Show this finalist in the race";
+    card.onclick = () => { if (state.run.models.some((m) => m.name === fin.name)) { if (state.filter !== "All" && state.filter !== "Evolved") selectGroup("All"); selectModel(fin.name); } };
+    grid.append(card);
+  }
+}
+
+function renderGlossary() {
+  const dl = $("glosslist");
+  if (dl.childElementCount || !DATA.methods) return;
+  for (const m of DATA.methods) dl.append(el("dt", null, m.label), el("dd", null, m.explain));
 }
 
 /* ---------- playback ---------- */

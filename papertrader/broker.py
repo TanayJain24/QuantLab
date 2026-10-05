@@ -36,7 +36,7 @@ class PaperBroker:
             target_weights = {t: w * max_gross / total for t, w in target_weights.items()}
 
         equity = self.equity(prices)
-        tickers = set(self.positions) | set(target_weights)
+        tickers = sorted(set(self.positions) | set(target_weights))  # fixed order: identical results every run
         orders = {}
         for t in tickers:
             target_value = equity * target_weights.get(t, 0.0)
