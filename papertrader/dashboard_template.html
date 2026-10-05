@@ -147,6 +147,26 @@ tbody tr:last-child td { border-bottom: 0; }
 .beat .track i { display: block; height: 100%; border-radius: 3px; }
 .whisk { display: block; }
 .fam { font: 500 11px/1 var(--f-body); color: var(--muted); letter-spacing: 0.02em; }
+
+.lab { padding: 14px 16px 16px; display: grid; gap: 14px; }
+.lab .intro { margin: 0; color: var(--ink-2); font-size: 13px; max-width: 100ch; }
+.lab .intro strong { color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-stat { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; display: grid; gap: 2px; min-width: 120px; }
+.chip-stat span { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.chip-stat b { font: 600 18px/1.2 var(--f-data); }
+.splits { display: flex; height: 26px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); font: 600 11px/26px var(--f-body); }
+.splits div { text-align: center; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
+.lab table td.nm { font-family: var(--f-body); font-weight: 600; }
+.lab .gchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.gc { font: 600 10px/1 var(--f-body); padding: 3px 5px; border-radius: 3px; border: 1px solid var(--line); cursor: help; }
+.gc.pass { color: var(--up); } .gc.fail { color: var(--down); } .gc.na { color: var(--muted); }
+.frozen-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; }
+.frozen { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; display: grid; gap: 8px; }
+.frozen h4 { margin: 0; font: 700 15px/1.3 var(--f-body); display: flex; justify-content: space-between; gap: 8px; }
+.frozen svg text { font: 10px var(--f-data); fill: var(--muted); }
+.banner { border: 1px dashed var(--axis); border-radius: 6px; padding: 10px 14px; color: var(--ink-2); font-size: 13px; }
+.banner strong { color: var(--ink); }
 .stats-label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .startpick { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
 .startpick select { font: 600 13px/1 var(--f-body); color: var(--ink); background: var(--surface); border: 1px solid var(--axis);
@@ -206,6 +226,14 @@ details.gloss dt { font-weight: 600; } details.gloss dd { margin: 0; color: var(
     </div>
     <span class="paper">Simulated · fake money</span>
   </header>
+
+  <section class="panel" id="labbox" hidden>
+    <div class="panel-head"><h2>Research lab: out-of-sample results</h2><span class="note" id="labnote"></span></div>
+    <div class="lab" id="lab"></div>
+  </section>
+
+  <div class="banner"><strong>Exploration arena.</strong> Everything below was built, tuned and pruned while looking at
+    2020–2026, so it is in-sample and prone to hindsight. Only the research lab above uses a sealed test.</div>
 
   <div class="controls">
     <label class="startpick" for="cash">Starting cash <select id="cash"></select></label>
@@ -1176,6 +1204,134 @@ function renderGlossary() {
   for (const m of DATA.methods) dl.append(el("dt", null, m.label), el("dd", null, m.explain));
 }
 
+/* ---------- research lab ---------- */
+const GATE_LABEL = { beats_benchmark: "Beats VOO", years_ahead: "Most years", plateau: "Plateau", triple_costs: "3x costs",
+  late_fills: "Late fills", leave_one_out: "Leave-one-out", no_single_winner: "No single winner", random_universes: "Random universes",
+  beats_voo_sharpe: "Beats VOO", bootstrap_p: "Bootstrap ≥70%", drawdown: "Drawdown", deflated_sharpe: "Deflated Sharpe ≥ 0.9" };
+
+function splitBar(cfg, asof) {
+  const t0 = new Date(cfg.train[0]), end = new Date(asof || cfg.freeze_date);
+  const span = (end - t0) || 1;
+  const seg = (a, b, label, color) => {
+    const d = el("div", null, label);
+    d.style.flex = String(Math.max(0.001, (new Date(b) - new Date(a)) / span));
+    d.style.background = `color-mix(in srgb, ${color} 28%, var(--surface))`;
+    d.title = `${label}: ${a} → ${b}`;
+    return d;
+  };
+  const bar = el("div", "splits");
+  bar.append(seg(cfg.train[0], cfg.train[1], `Train ${cfg.train[0].slice(0, 4)}–${cfg.train[1].slice(0, 4)}`, "var(--s1)"),
+    seg(cfg.validation[0], cfg.validation[1], `Validation ${cfg.validation[0].slice(0, 4)}–${cfg.validation[1].slice(0, 4)}`, "var(--s2)"),
+    seg(cfg.test_start, cfg.freeze_date, `Sealed test ${cfg.test_start.slice(0, 4)}–${cfg.freeze_date.slice(0, 7)}`, "var(--s3)"));
+  if (asof && asof > cfg.freeze_date) bar.append(seg(cfg.freeze_date, asof, "Forward", "var(--s4)"));
+  return bar;
+}
+
+function gateChips(gates) {
+  const box = el("div", "gchips");
+  for (const [k, g] of Object.entries(gates || {})) {
+    const cls = g.pass === true ? "pass" : g.pass === false ? "fail" : "na";
+    const c = el("span", "gc " + cls, (g.pass === true ? "✓ " : g.pass === false ? "✗ " : "– ") + (GATE_LABEL[k] || k));
+    c.title = g.value || "";
+    box.append(c);
+  }
+  return box;
+}
+
+function historyChart(h, cfg) {
+  const W = 420, H = 150, pad = { l: 44, r: 8, t: 8, b: 18 };
+  const vals = [...h.model, ...h.voo].filter((v) => v > 0);
+  const lo = Math.min(...vals) / 1.05, hi = Math.max(...vals) * 1.05, n = h.dates.length;
+  const x = (i) => pad.l + i / Math.max(1, n - 1) * (W - pad.l - pad.r);
+  const y = (v) => pad.t + (1 - (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))) * (H - pad.t - pad.b);
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": "Frozen model vs VOO, train through sealed test" });
+  const idx = (d) => { const k = h.dates.findIndex((x) => x >= d); return k < 0 ? n - 1 : k; };
+  for (const [a, b, c] of [[cfg.validation[0], cfg.validation[1], "var(--s2)"], [cfg.test_start, cfg.freeze_date, "var(--s3)"]]) {
+    svg.append(svgEl("rect", { x: x(idx(a)), y: pad.t, width: Math.max(0, x(idx(b)) - x(idx(a))), height: H - pad.t - pad.b,
+      fill: `color-mix(in srgb, ${c} 14%, transparent)` }));
+  }
+  for (const v of niceLogTicks(lo, hi).filter((_, k, arr) => arr.length < 6 || k % 2 === 0)) {
+    svg.append(svgEl("line", { x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v), stroke: "var(--grid)" }));
+    const t = svgEl("text", { x: pad.l - 4, y: y(v) + 3, "text-anchor": "end" }); t.textContent = short$(v); svg.append(t);
+  }
+  for (const yr of ["2005", "2010", "2015", "2020", "2025"]) {
+    const k = idx(yr + "-01-01");
+    if (k > 0 && k < n - 1) { const t = svgEl("text", { x: x(k), y: H - 4, "text-anchor": "middle" }); t.textContent = yr; svg.append(t); }
+  }
+  const path = (arr) => arr.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + "," + y(Math.max(v, lo)).toFixed(1)).join("");
+  svg.append(svgEl("path", { d: path(h.voo), fill: "none", stroke: "var(--bench)", "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
+  svg.append(svgEl("path", { d: path(h.model), fill: "none", stroke: "var(--s1)", "stroke-width": 2 }));
+  return svg;
+}
+
+function renderLab() {
+  const L = DATA.lab, box = $("lab");
+  $("labbox").hidden = !L || !L.research;
+  if (!L || !L.research) return;
+  box.replaceChildren();
+  const cfg = L.config, R = L.research, I = L.integrity, fwd = L.forward;
+  $("labnote").textContent = `rules fixed in papertrader/lab/config.py · ${Object.keys(R.families).length} families`;
+  const intro = el("p", "intro");
+  intro.append("Every idea is pre-registered, searched on ", el("strong", null, `${cfg.train[0].slice(0, 4)}–${cfg.train[1].slice(0, 4)}`),
+    " only, stress-tested (3x costs, late fills, leave-one-out, random universes, plateaus), looked at once on ",
+    el("strong", null, `${cfg.validation[0].slice(0, 4)}–${cfg.validation[1].slice(0, 4)}`),
+    ", and frozen before it may touch the sealed test or trade forward. Universes are ETFs that existed the whole time, each tradable only after a year of history, so no hindsight about which assets to hold.");
+  box.append(intro, splitBar(cfg, fwd && fwd.asof));
+  const chips = el("div", "chips");
+  const stat = (k, v, tip) => { const c = el("div", "chip-stat"); c.append(el("span", null, k), el("b", null, v)); if (tip) c.title = tip; chips.append(c); };
+  stat("Trials counted", I.global_trials.toLocaleString("en-US"), "Every model or variant ever evaluated in this project, including before the lab existed. Used in the Deflated Sharpe.");
+  stat("Validation looks", Object.values(I.validation_looks).reduce((a, b) => a + b, 0), "Each finalist gets one look at 2015-2019. Re-running a changed family adds looks.");
+  stat("Sealed-test looks", I.test_looks, "Every run of a frozen model on 2020+ data is logged.");
+  stat("Frozen models", I.frozen.length);
+  if (fwd) stat("Forward data through", fwd.asof);
+  box.append(chips);
+
+  const table = el("table");
+  headRow(table, [["Family"], ["Trials", "num"], ["Finalist (chosen on train)"], ["Train Sharpe", "num", "2003-2014 Sharpe vs VOO's"],
+    ["Robustness gates (train)", null, "Hover a chip for the measured value"], ["Validation Sharpe", "num", "2015-2019 Sharpe vs VOO's"],
+    ["Deflated Sharpe", "num", "Probability the edge is real after counting every trial in the project"], ["Status"]]);
+  const tbody = el("tbody");
+  for (const [k, f] of Object.entries(R.families)) {
+    const r = el("tr");
+    const v = f.validation;
+    const status = f.promoted ? ["ok", "Frozen"] : !f.train_gates_passed ? ["bad", "Failed train gates"] : ["warn", "Failed validation"];
+    const nm = el("td", "nm", f.registration.name); nm.title = f.registration.hypothesis;
+    const gates = el("td"); gates.append(gateChips(f.gates));
+    if (v) { const vc = el("div", "gchips"); for (const [ck, ok] of Object.entries(v.checks)) { const c = el("span", "gc " + (ok ? "pass" : "fail"), (ok ? "✓ " : "✗ ") + (GATE_LABEL[ck] || ck)); vc.append(c); } gates.append(vc); }
+    const st = el("td"); st.append(el("span", "pill " + status[0], status[1]));
+    r.append(nm, el("td", "num", f.n_trials), el("td", null, f.finalist.name),
+      el("td", "num " + (f.finalist.train.sharpe > f.bench_train.sharpe ? "up" : "down"), `${num(f.finalist.train.sharpe)} vs ${num(f.bench_train.sharpe)}`),
+      gates, el("td", "num " + (v ? (v.sharpe > v.voo_sharpe ? "up" : "down") : ""), v ? `${num(v.sharpe)} vs ${num(v.voo_sharpe)}` : "not run"),
+      el("td", "num", v ? pct(v.dsr, 0) : "—"), st);
+    tbody.append(r);
+  }
+  table.append(tbody);
+  const tb = el("div", "tablebox"); tb.style.maxHeight = "none"; tb.append(table);
+  box.append(tb);
+
+  const frozen = Object.entries(L.test || {});
+  if (!frozen.length) {
+    box.append(el("p", "intro", I.frozen.length ? "Frozen models have not been run on the sealed test yet (python lab.py test)."
+      : "No model passed every gate and validation. That is a real result: nothing here has shown an edge over VOO that survives data it was not chosen on. VOO stays the default."));
+    return;
+  }
+  const grid = el("div", "frozen-grid");
+  for (const [id, t] of frozen) {
+    const card = el("div", "frozen"), h = el("h4");
+    h.append(document.createTextNode(t.name), el("span", "pill " + (t.verdict === "HELD UP" ? "ok" : "bad"), t.verdict));
+    const kv = el("div", "kv"); kv.style.cssText = "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;font-size:12px";
+    const add = (k, v) => { const d = el("div"); d.append(el("span", "stats-label", k), el("div", null, v)); kv.append(d); };
+    add("Sealed-test Sharpe", `${num(t.sharpe)} vs ${num(t.voo_sharpe)}`);
+    add("Return / yr", `${pct(t.cagr)} vs ${pct(t.voo_cagr)}`);
+    add("Worst drop", `${pct(t.max_dd, 0)} vs ${pct(t.voo_max_dd, 0)}`);
+    const fm = fwd && fwd.models[id];
+    add("Forward since freeze", fm && fm.dates.length ? `${pct(fm.return)} vs VOO ${pct(fm.voo_return)}` : "starts next trading day");
+    card.append(h, kv, historyChart(t.history, cfg));
+    grid.append(card);
+  }
+  box.append(grid);
+}
+
 /* ---------- playback ---------- */
 const PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h3v10H2zM7 1h3v10H7z"/></svg>';
@@ -1245,6 +1401,7 @@ function boot() {
   $("reshuffle").onclick = () => { state.tSeed++; renderTournament(); };
   const savedCash = +store.get("arena.cash");
   const cash = DATA.runs.some((r) => r.cash === savedCash) ? savedCash : DATA.default_cash;
+  renderLab();
   selectStart(store.get("arena.start") || DATA.runs[0].start, cash);
 }
 boot();

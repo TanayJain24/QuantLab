@@ -39,10 +39,13 @@ def params(u: str) -> dict:
     return {**DEFAULTS, **{k: v for k, v in CALIBRATION.get(u, {}).items() if k in DEFAULTS}}
 
 
+COST_MULT = 1.0  # stress tests raise this (e.g. 3.0 = triple bid/ask costs)
+
+
 def slippage(u: str, S: float) -> float:
     """Half bid/ask per leg, scaled from the calibration-day price to today's price."""
     cal = CALIBRATION.get(u)
-    base = params(u)["slippage"]
+    base = params(u)["slippage"] * COST_MULT
     return base * S / cal["spot"] if cal and cal.get("spot") else base
 
 

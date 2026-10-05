@@ -34,6 +34,7 @@ from papertrader import train_data
 from papertrader.backtest import metrics, run_backtest
 from papertrader.evaluate import evaluate_models, final_verdicts, METHODS
 from papertrader.evolution import build_finalists
+from papertrader.lab.pipeline import report as lab_report
 from papertrader.legends import ALL_LEGENDS
 from papertrader.multi_options import ALL_MULTI, run_multi_backtest
 from papertrader.options import ALL_VARIANTS, load_spy_vix, options_metrics, run_options_backtest
@@ -240,7 +241,7 @@ def main():
     write_dashboard({"generated": datetime.now().strftime("%Y-%m-%d %H:%M"), "default_cash": args.default_cash,
                      "benchmark": BENCHMARK, "families": FAMILIES, "runs": runs, "audit": audit,
                      "evolution": evolution_payload(evolution), "methods": METHODS,
-                     "hand_built_trials": HAND_BUILT_TRIALS,
+                     "hand_built_trials": HAND_BUILT_TRIALS, "lab": lab_report(),
                      "split": {"train": [train_data.TRAIN_START, train_data.TRAIN_END], "test_start": train_data.TEST_START}})
     print("\nSaved results/dashboard.html (open it in a browser) and results/leaderboard.csv")
 

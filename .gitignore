@@ -9,3 +9,6 @@ data_cache/
 
 # Generated results and the dashboard stay on this machine only
 results/
+
+# Lab ledger, registry, frozen models and forward state stay on this machine
+lab_state/
